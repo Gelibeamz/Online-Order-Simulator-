@@ -1,0 +1,12 @@
+
+{
+  "name": "Online Order Simulator",
+  "short_name": "Order Simulator",
+  "description": "A simple food ordering and delivery simulator.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f6fa",
+  "theme_color": "#f97316"
+}
