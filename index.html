@@ -1,0 +1,452 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f97316">
+<title>Online Order Simulator</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f5f6fa;
+  color: #222;
+}
+
+header {
+  background: #f97316;
+  color: white;
+  padding: 22px 18px;
+  border-radius: 0 0 22px 22px;
+}
+
+header h1 { margin: 0 0 6px; font-size: 23px; }
+header p { margin: 0; font-size: 13px; }
+
+nav {
+  display: flex;
+  gap: 8px;
+  padding: 14px;
+  overflow-x: auto;
+}
+
+nav button {
+  border: 0;
+  padding: 11px 16px;
+  border-radius: 20px;
+  background: white;
+  color: #555;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+nav button.active {
+  background: #f97316;
+  color: white;
+}
+
+main { padding: 0 14px 30px; }
+
+h2 { font-size: 19px; }
+
+.products {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.card, .panel {
+  background: white;
+  border-radius: 15px;
+  padding: 14px;
+  box-shadow: 0 2px 8px #0000000a;
+}
+
+.food {
+  font-size: 38px;
+  text-align: center;
+  margin: 5px;
+}
+
+.card h3 { margin: 8px 0; font-size: 16px; }
+.price { color: #f97316; font-weight: bold; }
+
+button.action {
+  border: 0;
+  background: #f97316;
+  color: white;
+  padding: 11px 14px;
+  border-radius: 9px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: #eee;
+  color: #333;
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.card button { width: 100%; margin-top: 10px; }
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.qty button {
+  border: 0;
+  background: #eee;
+  padding: 7px 11px;
+  border-radius: 7px;
+  font-size: 17px;
+}
+
+.total {
+  font-size: 20px;
+  color: #f97316;
+  font-weight: bold;
+}
+
+.full { width: 100%; margin-top: 12px; }
+
+.status {
+  padding: 11px;
+  margin: 8px 0;
+  background: #f2f2f2;
+  border-radius: 9px;
+}
+
+.status.current {
+  background: #fff0e5;
+  color: #ea580c;
+  font-weight: bold;
+  border: 1px solid #fdba74;
+}
+
+.history-item {
+  border-bottom: 1px solid #eee;
+  padding: 12px 0;
+}
+
+.muted { color: #777; font-size: 13px; }
+.empty { text-align: center; padding: 30px 10px; color: #888; }
+
+[hidden] { display: none !important; }
+
+footer {
+  text-align: center;
+  color: #888;
+  padding: 20px;
+  font-size: 12px;
+}
+
+@media (min-width: 650px) {
+  main, nav, header { max-width: 700px; margin-left: auto; margin-right: auto; }
+  .products { grid-template-columns: repeat(3, 1fr); }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🍔 Online Order Simulator</h1>
+  <p>Order your favorite food with ease!</p>
+</header>
+
+<nav>
+  <button class="active" data-page="home">Home</button>
+  <button data-page="cart">My Cart</button>
+  <button data-page="tracking">Tracking</button>
+  <button data-page="history">History</button>
+</nav>
+
+<main>
+
+<section id="home">
+  <h2>Our Products</h2>
+  <p class="muted">Choose your favorite food.</p>
+  <div class="products" id="products"></div>
+</section>
+
+<section id="cart" hidden>
+  <h2>🛒 My Shopping Cart</h2>
+  <div class="panel">
+    <div id="cartItems"></div>
+    <hr>
+    <div class="row">
+      <strong>Total Amount</strong>
+      <span class="total" id="cartTotal">PHP 0.00</span>
+    </div>
+    <button class="action full" id="placeOrder">Place Order</button>
+    <p class="muted">You can only place an order when your cart has products.</p>
+  </div>
+</section>
+
+<section id="tracking" hidden>
+  <h2>📦 Order Tracking</h2>
+  <div class="panel" id="trackingContent"></div>
+</section>
+
+<section id="history" hidden>
+  <h2>📋 Order History</h2>
+  <div class="panel" id="historyContent"></div>
+</section>
+
+</main>
+
+<footer>Online Order Simulator · Version 1.0</footer>
+
+<script>
+const PRODUCTS = [
+  {id: 1, name: "Burger", price: 75, emoji: "🍔"},
+  {id: 2, name: "Pizza", price: 250, emoji: "🍕"},
+  {id: 3, name: "Fries", price: 50, emoji: "🍟"},
+  {id: 4, name: "Spaghetti", price: 90, emoji: "🍝"},
+  {id: 5, name: "Soft Drink", price: 35, emoji: "🥤"}
+];
+
+const STATUSES = [
+  "Created",
+  "Preparing",
+  "Out for Delivery",
+  "Delivered"
+];
+
+let cart = {};
+let currentOrder = null;
+let history = [];
+
+try {
+  history = JSON.parse(localStorage.getItem("orderHistory")) || [];
+  currentOrder = JSON.parse(localStorage.getItem("currentOrder"));
+} catch(e) {
+  history = [];
+  currentOrder = null;
+}
+
+function money(amount) {
+  return "PHP " + amount.toFixed(2);
+}
+
+function saveData() {
+  localStorage.setItem("orderHistory", JSON.stringify(history));
+  localStorage.setItem("currentOrder", JSON.stringify(currentOrder));
+}
+
+function showProducts() {
+  document.getElementById("products").innerHTML =
+    PRODUCTS.map(p => `
+      <div class="card">
+        <div class="food">${p.emoji}</div>
+        <h3>${p.name}</h3>
+        <div class="price">${money(p.price)}</div>
+        <button class="action" onclick="addProduct(${p.id})">
+          Add to Cart
+        </button>
+      </div>
+    `).join("");
+}
+
+function addProduct(id) {
+  if (currentOrder && currentOrder.status !== "Delivered") {
+    alert("Finish your current order before starting another one.");
+    return;
+  }
+
+  cart[id] = (cart[id] || 0) + 1;
+  updateCart();
+  alert("Product added to your cart!");
+}
+
+function updateCart() {
+  const container = document.getElementById("cartItems");
+  const ids = Object.keys(cart);
+
+  if (ids.length === 0) {
+    container.innerHTML = '<div class="empty">Your cart is empty.</div>';
+  } else {
+    container.innerHTML = ids.map(id => {
+      const p = PRODUCTS.find(x => x.id == id);
+      const qty = cart[id];
+
+      return `
+        <div class="row">
+          <div>
+            <strong>${p.emoji} ${p.name}</strong>
+            <div class="muted">${money(p.price)} each</div>
+          </div>
+          <div class="qty">
+            <button onclick="changeQty(${id},-1)">−</button>
+            ${qty}
+            <button onclick="changeQty(${id},1)" ${qty >= 100 ? "disabled" : ""}>+</button>
+          </div>
+        </div>
+        <div class="muted">Subtotal: ${money(p.price * qty)}</div>
+      `;
+    }).join("");
+  }
+
+  document.getElementById("cartTotal").textContent = money(getTotal());
+  document.getElementById("placeOrder").disabled = ids.length === 0;
+}
+
+function changeQty(id, amount) {
+  cart[id] += amount;
+
+  if (cart[id] <= 0) delete cart[id];
+  if (cart[id] > 100) cart[id] = 100;
+
+  updateCart();
+}
+
+function getTotal() {
+  return Object.keys(cart).reduce((sum, id) => {
+    const p = PRODUCTS.find(x => x.id == id);
+    return sum + p.price * cart[id];
+  }, 0);
+}
+
+function placeOrder() {
+  if (Object.keys(cart).length === 0) {
+    alert("Add products first!");
+    return;
+  }
+
+  if (currentOrder && currentOrder.status !== "Delivered") {
+    alert("You still have an order being processed.");
+    return;
+  }
+
+  currentOrder = {
+    id: Date.now(),
+    items: Object.keys(cart).map(id => ({
+      id: Number(id),
+      quantity: cart[id]
+    })),
+    total: getTotal(),
+    status: "Created",
+    date: new Date().toLocaleString()
+  };
+
+  history.unshift(currentOrder);
+  cart = {};
+
+  saveData();
+  updateCart();
+  showTracking();
+  openPage("tracking");
+
+  alert("Your order has been placed!");
+}
+
+function updateStatus() {
+  if (!currentOrder) return;
+
+  const index = STATUSES.indexOf(currentOrder.status);
+
+  if (index >= STATUSES.length - 1) {
+    alert("Your order is already delivered.");
+    return;
+  }
+
+  currentOrder.status = STATUSES[index + 1];
+
+  const item = history.find(x => x.id === currentOrder.id);
+  if (item) item.status = currentOrder.status;
+
+  saveData();
+  showTracking();
+  showHistory();
+}
+
+function showTracking() {
+  const box = document.getElementById("trackingContent");
+
+  if (!currentOrder) {
+    box.innerHTML = '<div class="empty">No active order yet.</div>';
+    return;
+  }
+
+  const index = STATUSES.indexOf(currentOrder.status);
+
+  box.innerHTML = `
+    <strong>Order #${currentOrder.id}</strong>
+    <p class="muted">${currentOrder.date}</p>
+    <p>Total: <strong>${money(currentOrder.total)}</strong></p>
+    <h3>Delivery Progress</h3>
+    ${STATUSES.map((s,i) => `
+      <div class="status ${i <= index ? "current" : ""}">
+        ${i <= index ? "✓" : "○"} ${s}
+      </div>
+    `).join("")}
+    <button class="action full"
+      onclick="updateStatus()"
+      ${index === 3 ? "disabled" : ""}>
+      ${index === 3 ? "Order Delivered" : "Move to Next Status"}
+    </button>
+  `;
+}
+
+function showHistory() {
+  const box = document.getElementById("historyContent");
+
+  if (history.length === 0) {
+    box.innerHTML = '<div class="empty">No previous orders yet.</div>';
+    return;
+  }
+
+  box.innerHTML = history.map(order => `
+    <div class="history-item">
+      <strong>Order #${order.id}</strong>
+      <p class="muted">${order.date}</p>
+      <p>Total: <strong>${money(order.total)}</strong></p>
+      <p>Status: <strong>${order.status}</strong></p>
+      ${order.items.map(item => {
+        const p = PRODUCTS.find(x => x.id === item.id);
+        return `<div class="muted">${p.name} × ${item.quantity}</div>`;
+      }).join("")}
+    </div>
+  `).join("");
+}
+
+function openPage(page) {
+  document.querySelectorAll("main section").forEach(section => {
+    section.hidden = section.id !== page;
+  });
+
+  document.querySelectorAll("nav button").forEach(button => {
+    button.classList.toggle("active", button.dataset.page === page);
+  });
+
+  if (page === "cart") updateCart();
+  if (page === "tracking") showTracking();
+  if (page === "history") showHistory();
+}
+
+document.querySelectorAll("nav button").forEach(button => {
+  button.addEventListener("click", () => openPage(button.dataset.page));
+});
+
+document.getElementById("placeOrder").addEventListener("click", placeOrder);
+
+showProducts();
+updateCart();
+showTracking();
+showHistory();
+</script>
+
+</body>
+</html>
